@@ -1,0 +1,31 @@
+name: Keep Nightwatch Alive
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    name: Ping /health
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: GET /health
+        run: |
+          set -eu
+          url="https://nightwatch-bdai.onrender.com/health"
+          echo "Pinging ${url}"
+          http_code=$(curl --silent --show-error --location --max-time 30 \
+            --output /tmp/health_body.txt --write-out "%{http_code}" "$url" || true)
+          echo "HTTP status: ${http_code}"
+          echo "Response body (first 500 chars):"
+          head -c 500 /tmp/health_body.txt || true
+          echo
+          case "$http_code" in
+            2*) echo "Health check OK" ;;
+            *)
+              echo "Health check failed (non-2xx or request error)"
+              exit 1
+              ;;
+          esac
